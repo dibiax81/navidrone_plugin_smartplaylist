@@ -1,0 +1,23 @@
+{
+  "name": "smartplaylist",
+  "version": "1.0.0",
+  "description": "Smart Playlist creator for Navidrome with advanced filters",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["navidrome", "subsonic", "playlist", "music", "smart-playlist"],
+  "author": "Marco Di Biase",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dibiax81/navidrone_plugin_smartplaylist.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^2.0.6"
+  }
+}

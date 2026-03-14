@@ -1,0 +1,21 @@
+version: "3.8"
+
+services:
+  smartplaylist:
+    build: .
+    container_name: smartplaylist
+    ports:
+      - "3333:3333"
+    environment:
+      - NAVIDROME_URL=http://navidrome:4533  # change to your Navidrome URL
+    restart: unless-stopped
+
+  # If you already run Navidrome separately, remove this block
+  # and just set NAVIDROME_URL above to your Navidrome address.
+  # navidrome:
+  #   image: deluan/navidrome:latest
+  #   ports:
+  #     - "4533:4533"
+  #   volumes:
+  #     - /path/to/music:/music
+  #     - /path/to/data:/data

@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartPlaylist - Navidrome</title>
+<style>
+  :root {
+    --bg-primary: #1a1a2e;
+    --bg-secondary: #16213e;
+    --bg-card: #1f2b47;
+    --bg-input: #253352;
+    --accent: #0f9b58;
+    --accent-hover: #12b968;
+    --accent-dim: rgba(15,155,88,0.15);
+    --text-primary: #e8e8e8;
+    --text-secondary: #a0aec0;
+    --text-muted: #6b7a99;
+    --border: #2d3f5f;
+    --danger: #e53e3e;
+    --warning: #ed8936;
+    --chip-bg: #253352;
+    --chip-active: #0f9b58;
+    --chip-text: #a0aec0;
+    --chip-active-text: #fff;
+    --shadow: 0 4px 20px rgba(0,0,0,0.3);
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header h1 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .header h1 .icon { font-size: 1.6rem; }
+  .conn-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .conn-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+  .conn-dot.connected { background: var(--accent); }
+
+  /* LOGIN */
+  .login-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+  }
+  .login-overlay.hidden { display: none; }
+  .login-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    width: 380px;
+    max-width: 90vw;
+    box-shadow: var(--shadow);
+  }
+  .login-box h2 {
+    font-size: 1.2rem;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  .login-box .form-group { margin-bottom: 14px; }
+  .login-box label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .login-box input {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .login-box input:focus { border-color: var(--accent); }
+  .login-error {
+    color: var(--danger);
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+    display: none;
+  }
+
+  /* BUTTONS */
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled {
+    background: var(--text-muted);
+    cursor: not-allowed;
+  }
+  .btn-secondary {
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+  }
+  .btn-danger:hover { background: rgba(229,62,62,0.1); }
+  .btn-full { width: 100%; justify-content: center; }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 60px);
+  }
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+  }
+
+  /* SIDEBAR FILTRI */
+  .filters-panel {
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    overflow-y: auto;
+    max-height: calc(100vh - 60px);
+  }
+  .filter-section {
+    margin-bottom: 24px;
+  }
+  .filter-section h3 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* SEARCH INPUT */
+  .search-input {
+    width: 100%;
+    padding: 8px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--text-muted); }
+
+  /* CHIPS */
+  .chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .chip {
+    padding: 5px 12px;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+  .chip.active {
+    background: var(--chip-active);
+    color: var(--chip-active-text);
+    border-color: var(--chip-active);
+  }
+  .chip .count {
+    font-size: 0.7rem;
+    opacity: 0.7;
+    margin-left: 4px;
+  }
+
+  /* SELECTED TAGS */
+  .selected-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .selected-tag {
+    padding: 3px 10px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-radius: 14px;
+    font-size: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .selected-tag .remove {
+    cursor: pointer;
+    font-weight: bold;
+    opacity: 0.8;
+  }
+  .selected-tag .remove:hover { opacity: 1; }
+
+  /* PRESETS */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .preset-btn {
+    padding: 6px 14px;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .preset-btn:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+  .preset-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* RANGE SLIDER */
+  .range-group {
+    margin-top: 8px;
+  }
+  .range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+  .range-labels span {
+    background: var(--bg-input);
+    padding: 2px 8px;
+    border-radius: 4px;
+    min-width: 50px;
+    text-align: center;
+  }
+  .dual-range {
+    position: relative;
+    height: 30px;
+  }
+  .dual-range input[type="range"] {
+    position: absolute;
+    width: 100%;
+    height: 4px;
+    top: 12px;
+    pointer-events: none;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+  .dual-range input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 18px;
+    width: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    pointer-events: all;
+    border: 2px solid var(--bg-primary);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+  .dual-range input[type="range"]::-moz-range-thumb {
+    height: 18px;
+    width: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    pointer-events: all;
+    border: 2px solid var(--bg-primary);
+  }
+  .range-track {
+    position: absolute;
+    height: 4px;
+    top: 13px;
+    background: var(--border);
+    width: 100%;
+    border-radius: 2px;
+  }
+  .range-track-fill {
+    position: absolute;
+    height: 4px;
+    top: 13px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  /* SINGLE SLIDER */
+  .single-range {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .single-range input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  .single-range input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 18px;
+    width: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg-primary);
+  }
+  .single-range input[type="range"]::-moz-range-thumb {
+    height: 18px;
+    width: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg-primary);
+  }
+  .range-value {
+    font-size: 0.9rem;
+    font-weight: 600;
+    min-width: 40px;
+    text-align: center;
+    color: var(--accent);
+  }
+
+  /* ACTION BUTTONS */
+  .filter-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .filter-actions .btn { flex: 1; justify-content: center; }
+
+  /* RESULTS PANEL */
+  .results-panel {
+    padding: 20px;
+    overflow-y: auto;
+    max-height: calc(100vh - 60px);
+  }
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .results-header h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .results-stats {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 16px; }
+  .empty-state p { font-size: 0.95rem; }
+
+  /* LOADING */
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: var(--text-muted);
+  }
+  .spinner {
+    display: inline-block;
+    width: 30px; height: 30px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* SONG TABLE */
+  .song-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .song-table th {
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--bg-primary);
+  }
+  .song-table td {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    border-bottom: 1px solid rgba(45,63,95,0.4);
+    vertical-align: middle;
+  }
+  .song-table tr:hover td {
+    background: rgba(15,155,88,0.05);
+  }
+  .song-cover {
+    width: 36px; height: 36px;
+    border-radius: 4px;
+    object-fit: cover;
+    background: var(--bg-input);
+  }
+  .song-title {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+  .song-artist {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+  }
+  .song-meta {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  /* CREATE PLAYLIST BAR */
+  .create-bar {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+    padding: 14px 24px;
+    z-index: 100;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+  }
+  .create-bar.visible { display: flex; align-items: center; gap: 12px; }
+  .create-bar input {
+    flex: 1;
+    padding: 10px 14px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    outline: none;
+  }
+  .create-bar input:focus { border-color: var(--accent); }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 80px;
+    right: 24px;
+    background: var(--bg-card);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 12px 20px;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    box-shadow: var(--shadow);
+    transform: translateY(20px);
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 300;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-color: var(--danger); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  /* SORT BUTTONS */
+  .sort-controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .sort-btn {
+    padding: 4px 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .sort-btn:hover, .sort-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <h1><span class="icon">&#9835;</span> SmartPlaylist</h1>
+  <div class="conn-status">
+    <div class="conn-dot" id="connDot"></div>
+    <span id="connLabel">Disconnesso</span>
+    <button class="btn btn-secondary" style="padding:5px 12px;font-size:0.8rem" onclick="showLogin()">Impostazioni</button>
+  </div>
+</div>
+
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <h2>&#128274; Connetti a Navidrome</h2>
+    <div class="form-group">
+      <label>Server URL</label>
+      <input type="text" id="loginUrl" placeholder="http://localhost:4533">
+      <p style="font-size:0.7rem;color:var(--text-muted);margin-top:3px">Lascia vuoto per usare il proxy integrato</p>
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="username">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="password">
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <button class="btn btn-primary btn-full" onclick="doLogin()">Connetti</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- FILTERS PANEL -->
+  <div class="filters-panel">
+
+    <!-- GENERE -->
+    <div class="filter-section">
+      <h3>&#127925; Genere</h3>
+      <div class="selected-tags" id="selectedGenres"></div>
+      <input class="search-input" type="text" placeholder="Cerca genere..." id="genreSearch" oninput="filterGenreChips()">
+      <div class="chips-container" id="genreChips"></div>
+    </div>
+
+    <!-- ARTISTA -->
+    <div class="filter-section">
+      <h3>&#127908; Artista</h3>
+      <div class="selected-tags" id="selectedArtists"></div>
+      <input class="search-input" type="text" placeholder="Cerca artista..." id="artistSearch" oninput="filterArtistChips()">
+      <div class="chips-container" id="artistChips"></div>
+    </div>
+
+    <!-- ANNO -->
+    <div class="filter-section">
+      <h3>&#128197; Anno uscita</h3>
+      <div class="presets" id="yearPresets">
+        <button class="preset-btn" data-from="1970" data-to="1979" onclick="toggleYearPreset(this)">70s</button>
+        <button class="preset-btn" data-from="1980" data-to="1989" onclick="toggleYearPreset(this)">80s</button>
+        <button class="preset-btn" data-from="1990" data-to="1999" onclick="toggleYearPreset(this)">90s</button>
+        <button class="preset-btn" data-from="2000" data-to="2009" onclick="toggleYearPreset(this)">2000s</button>
+        <button class="preset-btn" data-from="2010" data-to="2019" onclick="toggleYearPreset(this)">2010s</button>
+        <button class="preset-btn" data-from="2020" data-to="2026" onclick="toggleYearPreset(this)">2020s</button>
+      </div>
+      <div class="range-group">
+        <div class="range-labels">
+          <span id="yearMinLabel">1950</span>
+          <span id="yearMaxLabel">2026</span>
+        </div>
+        <div class="dual-range">
+          <div class="range-track"></div>
+          <div class="range-track-fill" id="yearTrackFill"></div>
+          <input type="range" id="yearMin" min="1950" max="2026" value="1950" oninput="updateYearRange()">
+          <input type="range" id="yearMax" min="1950" max="2026" value="2026" oninput="updateYearRange()">
+        </div>
+      </div>
+    </div>
+
+    <!-- DURATA BRANO -->
+    <div class="filter-section">
+      <h3>&#9202; Durata brano</h3>
+      <div class="presets" id="durPresets">
+        <button class="preset-btn" data-min="0" data-max="180" onclick="toggleDurPreset(this)">Brevi &lt;3min</button>
+        <button class="preset-btn" data-min="180" data-max="360" onclick="toggleDurPreset(this)">Medie 3-6min</button>
+        <button class="preset-btn" data-min="360" data-max="900" onclick="toggleDurPreset(this)">Lunghe &gt;6min</button>
+      </div>
+      <div class="range-group">
+        <div class="range-labels">
+          <span id="durMinLabel">0:00</span>
+          <span id="durMaxLabel">15:00</span>
+        </div>
+        <div class="dual-range">
+          <div class="range-track"></div>
+          <div class="range-track-fill" id="durTrackFill"></div>
+          <input type="range" id="durMin" min="0" max="900" value="0" step="15" oninput="updateDurRange()">
+          <input type="range" id="durMax" min="0" max="900" value="900" step="15" oninput="updateDurRange()">
+        </div>
+      </div>
+    </div>
+
+    <!-- LUNGHEZZA PLAYLIST -->
+    <div class="filter-section">
+      <h3>&#128220; Lunghezza playlist</h3>
+      <div class="single-range">
+        <input type="range" id="playlistLimit" min="10" max="200" value="50" step="5" oninput="updateLimitLabel()">
+        <span class="range-value" id="limitLabel">50</span>
+        <span style="font-size:0.8rem;color:var(--text-muted)">brani</span>
+      </div>
+    </div>
+
+    <!-- MAX PER ARTISTA -->
+    <div class="filter-section">
+      <h3>&#128101; Max brani per artista</h3>
+      <div class="presets" id="artistRepPresets">
+        <button class="preset-btn" data-val="1" onclick="toggleArtistRepPreset(this)">1</button>
+        <button class="preset-btn" data-val="2" onclick="toggleArtistRepPreset(this)">2</button>
+        <button class="preset-btn" data-val="3" onclick="toggleArtistRepPreset(this)">3</button>
+        <button class="preset-btn active" data-val="0" onclick="toggleArtistRepPreset(this)">Nessun limite</button>
+      </div>
+      <div class="single-range">
+        <input type="range" id="artistRepLimit" min="0" max="20" value="0" step="1" oninput="updateArtistRepLabel()">
+        <span class="range-value" id="artistRepLabel">&#8734;</span>
+      </div>
+      <p style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">0 = nessun limite</p>
+    </div>
+
+    <!-- AZIONI -->
+    <div class="filter-section">
+      <div class="filter-actions">
+        <button class="btn btn-primary" onclick="searchSongs()" id="searchBtn">
+          &#128269; Cerca brani
+        </button>
+        <button class="btn btn-secondary" onclick="resetFilters()">
+          &#8634; Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS PANEL -->
+  <div class="results-panel" id="resultsPanel">
+    <div class="results-header">
+      <h2 id="resultsTitle">Risultati</h2>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="sort-controls">
+          <span style="font-size:0.75rem;color:var(--text-muted)">Ordina:</span>
+          <button class="sort-btn active" data-sort="random" onclick="sortResults(this)">Casuale</button>
+          <button class="sort-btn" data-sort="title" onclick="sortResults(this)">Titolo</button>
+          <button class="sort-btn" data-sort="artist" onclick="sortResults(this)">Artista</button>
+          <button class="sort-btn" data-sort="year" onclick="sortResults(this)">Anno</button>
+        </div>
+        <span class="results-stats" id="resultsStats"></span>
+      </div>
+    </div>
+    <div id="resultsContent">
+      <div class="empty-state">
+        <div class="icon">&#127926;</div>
+        <p>Seleziona i filtri e premi <b>Cerca brani</b> per iniziare</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE BAR -->
+<div class="create-bar" id="createBar">
+  <span style="font-size:0.85rem;color:var(--text-secondary);white-space:nowrap" id="createCount"></span>
+  <input type="text" id="playlistName" placeholder="Nome playlist...">
+  <button class="btn btn-primary" onclick="createPlaylist()" id="createBtn">
+    &#10003; Crea Playlist
+  </button>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== MD5 IMPLEMENTATION =====================
+var MD5=function(r){function n(r,n){var t,o,e,u,f;return e=2147483648&r,u=2147483648&n,f=(1073741823&r)+(1073741823&n),(t=1073741824&r)&(o=1073741824&n)?2147483648^f^e^u:t|o?1073741824&f?3221225472^f^e^u:1073741824^f^e^u:f^e^u}function t(r,t,o,e,u,f,a){return r=n(r,n(n(function(r,n,t){return r&n|~r&t}(t,o,e),u),a)),n(r<<f|r>>>32-f,t)}function o(r,t,o,e,u,f,a){return r=n(r,n(n(function(r,n,t){return r&t|n&~t}(t,o,e),u),a)),n(r<<f|r>>>32-f,t)}function e(r,t,o,e,u,f,a){return r=n(r,n(n(function(r,n,t){return r^n^t}(t,o,e),u),a)),n(r<<f|r>>>32-f,t)}function u(r,t,o,e,u,f,a){return r=n(r,n(n(function(r,n,t){return n^(r|~t)}(t,o,e),u),a)),n(r<<f|r>>>32-f,t)}function f(r){var n,t="",o="";for(n=0;3>=n;n++)t+=(o="0"+(r>>>8*n&255).toString(16)).substr(o.length-2,2);return t}var a,i,c,g,h,d,v,S,l,C=Array();for(C=function(r){for(var n,t=r.length,o=t+8,e=16*((o-o%64)/64+1),u=Array(e-1),f=0,a=0;t>a;)f=a%4*8,u[n=(a-a%4)/4]=u[n]|r.charCodeAt(a)<<f,a++;return u[n=(a-a%4)/4]=u[n]|128<<a%4*8,u[e-2]=t<<3,u[e-1]=t>>>29,u}(r=function(r){r=r.replace(/\r\n/g,"\n");for(var n="",t=0;t<r.length;t++){var o=r.charCodeAt(t);128>o?n+=String.fromCharCode(o):(127<o&&2048>o?n+=String.fromCharCode(o>>6|192):(n+=String.fromCharCode(o>>12|224),n+=String.fromCharCode(o>>6&63|128)),n+=String.fromCharCode(63&o|128))}return n}(r)),d=1732584193,v=4023233417,S=2562383102,l=271733878,a=0;a<C.length;a+=16)i=d,c=v,g=S,h=l,d=t(d,v,S,l,C[a+0],7,3614090360),l=t(l,d,v,S,C[a+1],12,3905402710),S=t(S,l,d,v,C[a+2],17,606105819),v=t(v,S,l,d,C[a+3],22,3250441966),d=t(d,v,S,l,C[a+4],7,4118548399),l=t(l,d,v,S,C[a+5],12,1200080426),S=t(S,l,d,v,C[a+6],17,2821735955),v=t(v,S,l,d,C[a+7],22,4249261313),d=t(d,v,S,l,C[a+8],7,1770035416),l=t(l,d,v,S,C[a+9],12,2336552879),S=t(S,l,d,v,C[a+10],17,4294925233),v=t(v,S,l,d,C[a+11],22,2304563134),d=t(d,v,S,l,C[a+12],7,1804603682),l=t(l,d,v,S,C[a+13],12,4254626195),S=t(S,l,d,v,C[a+14],17,2792965006),v=t(v,S,l,d,C[a+15],22,1236535329),d=o(d,v,S,l,C[a+1],5,4129170786),l=o(l,d,v,S,C[a+6],9,3225465664),S=o(S,l,d,v,C[a+11],14,643717713),v=o(v,S,l,d,C[a+0],20,3921069994),d=o(d,v,S,l,C[a+5],5,3593408605),l=o(l,d,v,S,C[a+10],9,38016083),S=o(S,l,d,v,C[a+15],14,3634488961),v=o(v,S,l,d,C[a+4],20,3889429448),d=o(d,v,S,l,C[a+9],5,568446438),l=o(l,d,v,S,C[a+14],9,3275163606),S=o(S,l,d,v,C[a+3],14,4107603335),v=o(v,S,l,d,C[a+8],20,1163531501),d=o(d,v,S,l,C[a+13],5,2850285829),l=o(l,d,v,S,C[a+2],9,4243563512),S=o(S,l,d,v,C[a+7],14,1735328473),v=o(v,S,l,d,C[a+12],20,2368359562),d=e(d,v,S,l,C[a+5],4,4294588738),l=e(l,d,v,S,C[a+8],11,2272392833),S=e(S,l,d,v,C[a+11],16,1839030562),v=e(v,S,l,d,C[a+14],23,4259657740),d=e(d,v,S,l,C[a+1],4,2763975236),l=e(l,d,v,S,C[a+4],11,1272893353),S=e(S,l,d,v,C[a+7],16,4139469664),v=e(v,S,l,d,C[a+10],23,3200236656),d=e(d,v,S,l,C[a+13],4,681279174),l=e(l,d,v,S,C[a+0],11,3936430074),S=e(S,l,d,v,C[a+3],16,3572445317),v=e(v,S,l,d,C[a+6],23,76029189),d=e(d,v,S,l,C[a+9],4,3654602809),l=e(l,d,v,S,C[a+12],11,3873151461),S=e(S,l,d,v,C[a+15],16,530742520),v=e(v,S,l,d,C[a+2],23,3299628645),d=u(d,v,S,l,C[a+0],6,4096336452),l=u(l,d,v,S,C[a+7],10,1126891415),S=u(S,l,d,v,C[a+14],15,2878612391),v=u(v,S,l,d,C[a+5],21,4237533241),d=u(d,v,S,l,C[a+12],6,1700485571),l=u(l,d,v,S,C[a+3],10,2399980690),S=u(S,l,d,v,C[a+10],15,4293915773),v=u(v,S,l,d,C[a+1],21,2240044497),d=u(d,v,S,l,C[a+8],6,1873313359),l=u(l,d,v,S,C[a+15],10,4264355552),S=u(S,l,d,v,C[a+6],15,2734768916),v=u(v,S,l,d,C[a+13],21,1309151649),d=u(d,v,S,l,C[a+4],6,4149444226),l=u(l,d,v,S,C[a+11],10,3174756917),S=u(S,l,d,v,C[a+2],15,718787259),v=u(v,S,l,d,C[a+9],21,3951481745),d=n(d,i),v=n(v,c),S=n(S,g),l=n(l,h);return(f(d)+f(v)+f(S)+f(l)).toLowerCase()};
+
+// ===================== STATE =====================
+let config = { serverUrl: '', username: '', password: '' };
+let allGenres = [];
+let allArtists = [];
+let selectedGenres = new Set();
+let selectedArtists = new Set();
+let artistMap = {}; // id -> name
+let currentResults = [];
+let currentSort = 'random';
+
+// ===================== AUTH =====================
+function generateSalt() {
+  const chars = '0123456789abcdef';
+  let salt = '';
+  for (let i = 0; i < 12; i++) salt += chars[Math.floor(Math.random() * 16)];
+  return salt;
+}
+
+function buildUrl(endpoint, params = {}) {
+  const salt = generateSalt();
+  const token = MD5(config.password + salt);
+  const p = new URLSearchParams({
+    u: config.username,
+    t: token,
+    s: salt,
+    v: '1.16.1',
+    c: 'SmartPlaylist',
+    f: 'json',
+    ...params
+  });
+  return `${config.serverUrl}/rest/${endpoint}?${p.toString()}`;
+}
+
+async function apiCall(endpoint, params = {}) {
+  const url = buildUrl(endpoint, params);
+  const resp = await fetch(url);
+  const data = await resp.json();
+  const sr = data['subsonic-response'];
+  if (sr && sr.status === 'ok') return sr;
+  throw new Error(sr?.error?.message || 'Errore API');
+}
+
+function getCoverUrl(id, size = 40) {
+  if (!id) return '';
+  const salt = generateSalt();
+  const token = MD5(config.password + salt);
+  return `${config.serverUrl}/rest/getCoverArt?u=${config.username}&t=${token}&s=${salt}&v=1.16.1&c=SmartPlaylist&f=json&id=${id}&size=${size}`;
+}
+
+// ===================== LOGIN =====================
+function showLogin() {
+  document.getElementById('loginOverlay').classList.remove('hidden');
+}
+
+async function doLogin() {
+  const urlInput = document.getElementById('loginUrl').value.replace(/\/+$/, '');
+  const user = document.getElementById('loginUser').value;
+  const pass = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginError');
+  errEl.style.display = 'none';
+
+  if (!user || !pass) {
+    errEl.textContent = 'Compila tutti i campi';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  // If no URL provided, use same-origin proxy; otherwise direct connection
+  const serverUrl = urlInput || window.location.origin;
+  config = { serverUrl, username: user, password: pass };
+
+  try {
+    await apiCall('ping');
+    document.getElementById('loginOverlay').classList.add('hidden');
+    document.getElementById('connDot').classList.add('connected');
+    const displayUrl = urlInput ? urlInput.replace(/https?:\/\//, '') : 'proxy';
+    document.getElementById('connLabel').textContent = `${user}@${displayUrl}`;
+    loadData();
+  } catch (e) {
+    errEl.textContent = 'Connessione fallita: ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+// ===================== LOAD DATA =====================
+async function loadData() {
+  try {
+    const [genresData, artistsData] = await Promise.all([
+      apiCall('getGenres'),
+      apiCall('getArtists')
+    ]);
+
+    allGenres = (genresData.genres?.genre || []).sort((a, b) =>
+      a.value.localeCompare(b.value)
+    );
+
+    allArtists = [];
+    artistMap = {};
+    const indexes = artistsData.artists?.index || [];
+    for (const idx of indexes) {
+      for (const a of (idx.artist || [])) {
+        allArtists.push(a);
+        artistMap[a.id] = a.name;
+      }
+    }
+    allArtists.sort((a, b) => a.name.localeCompare(b.name));
+
+    renderGenreChips();
+    renderArtistChips();
+  } catch (e) {
+    showToast('Errore caricamento dati: ' + e.message, true);
+  }
+}
+
+// ===================== GENRE CHIPS =====================
+function renderGenreChips(filter = '') {
+  const container = document.getElementById('genreChips');
+  const f = filter.toLowerCase();
+  const filtered = f ? allGenres.filter(g => g.value.toLowerCase().includes(f)) : allGenres;
+
+  container.innerHTML = filtered.map(g => {
+    const active = selectedGenres.has(g.value) ? ' active' : '';
+    return `<div class="chip${active}" onclick="toggleGenre('${escHtml(g.value)}')">${escHtml(g.value)}<span class="count">${g.songCount || ''}</span></div>`;
+  }).join('');
+}
+
+function filterGenreChips() {
+  renderGenreChips(document.getElementById('genreSearch').value);
+}
+
+function toggleGenre(name) {
+  if (selectedGenres.has(name)) selectedGenres.delete(name);
+  else selectedGenres.add(name);
+  renderGenreChips(document.getElementById('genreSearch').value);
+  renderSelectedGenres();
+}
+
+function renderSelectedGenres() {
+  const el = document.getElementById('selectedGenres');
+  el.innerHTML = [...selectedGenres].map(g =>
+    `<span class="selected-tag">${escHtml(g)} <span class="remove" onclick="toggleGenre('${escHtml(g)}')">&times;</span></span>`
+  ).join('');
+}
+
+// ===================== ARTIST CHIPS =====================
+function renderArtistChips(filter = '') {
+  const container = document.getElementById('artistChips');
+  const f = filter.toLowerCase();
+  const filtered = f ? allArtists.filter(a => a.name.toLowerCase().includes(f)) : allArtists.slice(0, 100);
+
+  container.innerHTML = filtered.map(a => {
+    const active = selectedArtists.has(a.id) ? ' active' : '';
+    return `<div class="chip${active}" onclick="toggleArtist('${a.id}')">${escHtml(a.name)}<span class="count">${a.albumCount || ''}</span></div>`;
+  }).join('');
+}
+
+function filterArtistChips() {
+  renderArtistChips(document.getElementById('artistSearch').value);
+}
+
+function toggleArtist(id) {
+  if (selectedArtists.has(id)) selectedArtists.delete(id);
+  else selectedArtists.add(id);
+  renderArtistChips(document.getElementById('artistSearch').value);
+  renderSelectedArtists();
+}
+
+function renderSelectedArtists() {
+  const el = document.getElementById('selectedArtists');
+  el.innerHTML = [...selectedArtists].map(id =>
+    `<span class="selected-tag">${escHtml(artistMap[id] || id)} <span class="remove" onclick="toggleArtist('${id}')">&times;</span></span>`
+  ).join('');
+}
+
+// ===================== YEAR RANGE =====================
+function updateYearRange() {
+  let min = parseInt(document.getElementById('yearMin').value);
+  let max = parseInt(document.getElementById('yearMax').value);
+  if (min > max) { [min, max] = [max, min]; }
+  document.getElementById('yearMinLabel').textContent = min;
+  document.getElementById('yearMaxLabel').textContent = max;
+  updateYearTrack();
+  // Clear active presets
+  document.querySelectorAll('#yearPresets .preset-btn').forEach(b => b.classList.remove('active'));
+}
+
+function updateYearTrack() {
+  const min = parseInt(document.getElementById('yearMin').value);
+  const max = parseInt(document.getElementById('yearMax').value);
+  const rangeMin = 1950, rangeMax = 2026;
+  const left = ((Math.min(min, max) - rangeMin) / (rangeMax - rangeMin)) * 100;
+  const right = ((Math.max(min, max) - rangeMin) / (rangeMax - rangeMin)) * 100;
+  const fill = document.getElementById('yearTrackFill');
+  fill.style.left = left + '%';
+  fill.style.width = (right - left) + '%';
+}
+
+function toggleYearPreset(btn) {
+  const wasActive = btn.classList.contains('active');
+  document.querySelectorAll('#yearPresets .preset-btn').forEach(b => b.classList.remove('active'));
+  if (!wasActive) {
+    btn.classList.add('active');
+    document.getElementById('yearMin').value = btn.dataset.from;
+    document.getElementById('yearMax').value = btn.dataset.to;
+    document.getElementById('yearMinLabel').textContent = btn.dataset.from;
+    document.getElementById('yearMaxLabel').textContent = btn.dataset.to;
+    updateYearTrack();
+  } else {
+    document.getElementById('yearMin').value = 1950;
+    document.getElementById('yearMax').value = 2026;
+    document.getElementById('yearMinLabel').textContent = '1950';
+    document.getElementById('yearMaxLabel').textContent = '2026';
+    updateYearTrack();
+  }
+}
+
+// ===================== DURATION RANGE =====================
+function formatDuration(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+function updateDurRange() {
+  let min = parseInt(document.getElementById('durMin').value);
+  let max = parseInt(document.getElementById('durMax').value);
+  if (min > max) { [min, max] = [max, min]; }
+  document.getElementById('durMinLabel').textContent = formatDuration(min);
+  document.getElementById('durMaxLabel').textContent = formatDuration(max);
+  updateDurTrack();
+  document.querySelectorAll('#durPresets .preset-btn').forEach(b => b.classList.remove('active'));
+}
+
+function updateDurTrack() {
+  const min = parseInt(document.getElementById('durMin').value);
+  const max = parseInt(document.getElementById('durMax').value);
+  const rangeMin = 0, rangeMax = 900;
+  const left = ((Math.min(min, max) - rangeMin) / (rangeMax - rangeMin)) * 100;
+  const right = ((Math.max(min, max) - rangeMin) / (rangeMax - rangeMin)) * 100;
+  const fill = document.getElementById('durTrackFill');
+  fill.style.left = left + '%';
+  fill.style.width = (right - left) + '%';
+}
+
+function toggleDurPreset(btn) {
+  const wasActive = btn.classList.contains('active');
+  document.querySelectorAll('#durPresets .preset-btn').forEach(b => b.classList.remove('active'));
+  if (!wasActive) {
+    btn.classList.add('active');
+    document.getElementById('durMin').value = btn.dataset.min;
+    document.getElementById('durMax').value = btn.dataset.max;
+    document.getElementById('durMinLabel').textContent = formatDuration(parseInt(btn.dataset.min));
+    document.getElementById('durMaxLabel').textContent = formatDuration(parseInt(btn.dataset.max));
+    updateDurTrack();
+  } else {
+    document.getElementById('durMin').value = 0;
+    document.getElementById('durMax').value = 900;
+    document.getElementById('durMinLabel').textContent = '0:00';
+    document.getElementById('durMaxLabel').textContent = '15:00';
+    updateDurTrack();
+  }
+}
+
+// ===================== ARTIST REP LIMIT =====================
+function updateArtistRepLabel() {
+  const val = parseInt(document.getElementById('artistRepLimit').value);
+  document.getElementById('artistRepLabel').innerHTML = val === 0 ? '&#8734;' : val;
+  document.querySelectorAll('#artistRepPresets .preset-btn').forEach(b => b.classList.remove('active'));
+}
+
+function toggleArtistRepPreset(btn) {
+  document.querySelectorAll('#artistRepPresets .preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const val = parseInt(btn.dataset.val);
+  document.getElementById('artistRepLimit').value = val;
+  document.getElementById('artistRepLabel').innerHTML = val === 0 ? '&#8734;' : val;
+}
+
+// ===================== PLAYLIST LIMIT =====================
+function updateLimitLabel() {
+  document.getElementById('limitLabel').textContent = document.getElementById('playlistLimit').value;
+}
+
+// ===================== SEARCH SONGS =====================
+async function searchSongs() {
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  btn.innerHTML = '&#8987; Ricerca...';
+
+  const content = document.getElementById('resultsContent');
+  content.innerHTML = '<div class="loading"><div class="spinner"></div><p>Ricerca brani in corso...</p></div>';
+
+  const yearMin = Math.min(parseInt(document.getElementById('yearMin').value), parseInt(document.getElementById('yearMax').value));
+  const yearMax = Math.max(parseInt(document.getElementById('yearMin').value), parseInt(document.getElementById('yearMax').value));
+  const durMin = Math.min(parseInt(document.getElementById('durMin').value), parseInt(document.getElementById('durMax').value));
+  const durMax = Math.max(parseInt(document.getElementById('durMin').value), parseInt(document.getElementById('durMax').value));
+  const limit = parseInt(document.getElementById('playlistLimit').value);
+
+  try {
+    let songs = [];
+
+    // Strategy: collect songs from genres and/or artists
+    if (selectedGenres.size > 0) {
+      for (const genre of selectedGenres) {
+        try {
+          const data = await apiCall('getSongsByGenre', { genre: genre, count: 500 });
+          const genreSongs = data.songsByGenre?.song || [];
+          songs.push(...genreSongs);
+        } catch (e) { /* skip genre errors */ }
+      }
+    }
+
+    if (selectedArtists.size > 0) {
+      const artistSongs = [];
+      for (const artistId of selectedArtists) {
+        try {
+          const artistData = await apiCall('getArtist', { id: artistId });
+          const albums = artistData.artist?.album || [];
+          for (const album of albums) {
+            try {
+              const albumData = await apiCall('getAlbum', { id: album.id });
+              const tracks = albumData.album?.song || [];
+              artistSongs.push(...tracks);
+            } catch (e) { /* skip */ }
+          }
+        } catch (e) { /* skip */ }
+      }
+
+      if (selectedGenres.size > 0) {
+        // Intersection: keep only songs that are in both sets
+        const artistSongIds = new Set(artistSongs.map(s => s.id));
+        songs = songs.filter(s => artistSongIds.has(s.id));
+      } else {
+        songs = artistSongs;
+      }
+    }
+
+    // If no genre/artist selected, get a broad search
+    if (selectedGenres.size === 0 && selectedArtists.size === 0) {
+      try {
+        const data = await apiCall('search3', { query: '', songCount: 500, artistCount: 0, albumCount: 0 });
+        songs = data.searchResult3?.song || [];
+      } catch (e) {
+        // fallback: try random songs
+        const data = await apiCall('getRandomSongs', { size: 500 });
+        songs = data.randomSongs?.song || [];
+      }
+    }
+
+    // Deduplicate by id
+    const seen = new Set();
+    songs = songs.filter(s => {
+      if (seen.has(s.id)) return false;
+      seen.add(s.id);
+      return true;
+    });
+
+    // Client-side filters
+    songs = songs.filter(s => {
+      const year = s.year || 0;
+      const dur = s.duration || 0;
+      if (yearMin !== 1950 || yearMax !== 2026) {
+        if (year < yearMin || year > yearMax) return false;
+      }
+      if (durMin !== 0 || durMax !== 900) {
+        if (dur < durMin || dur > durMax) return false;
+      }
+      return true;
+    });
+
+    // Sort
+    applySortToSongs(songs);
+
+    // Artist rep limit: cap how many songs per artist
+    const artistRepLimit = parseInt(document.getElementById('artistRepLimit').value);
+    if (artistRepLimit > 0) {
+      const artistCount = {};
+      songs = songs.filter(s => {
+        const artist = (s.artist || 'Unknown').toLowerCase();
+        artistCount[artist] = (artistCount[artist] || 0) + 1;
+        return artistCount[artist] <= artistRepLimit;
+      });
+    }
+
+    // Limit
+    songs = songs.slice(0, limit);
+    currentResults = songs;
+
+    renderResults(songs);
+  } catch (e) {
+    content.innerHTML = `<div class="empty-state"><div class="icon">&#9888;</div><p>Errore: ${escHtml(e.message)}</p></div>`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '&#128269; Cerca brani';
+}
+
+function applySortToSongs(songs) {
+  switch (currentSort) {
+    case 'random':
+      for (let i = songs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [songs[i], songs[j]] = [songs[j], songs[i]];
+      }
+      break;
+    case 'title':
+      songs.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+      break;
+    case 'artist':
+      songs.sort((a, b) => (a.artist || '').localeCompare(b.artist || ''));
+      break;
+    case 'year':
+      songs.sort((a, b) => (b.year || 0) - (a.year || 0));
+      break;
+  }
+}
+
+function sortResults(btn) {
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentSort = btn.dataset.sort;
+  if (currentResults.length > 0) {
+    applySortToSongs(currentResults);
+    renderResults(currentResults);
+  }
+}
+
+// ===================== RENDER RESULTS =====================
+function renderResults(songs) {
+  const content = document.getElementById('resultsContent');
+  const stats = document.getElementById('resultsStats');
+  const createBar = document.getElementById('createBar');
+
+  if (songs.length === 0) {
+    content.innerHTML = '<div class="empty-state"><div class="icon">&#128528;</div><p>Nessun brano trovato con questi filtri</p></div>';
+    createBar.classList.remove('visible');
+    stats.textContent = '';
+    return;
+  }
+
+  const totalDur = songs.reduce((sum, s) => sum + (s.duration || 0), 0);
+  const hours = Math.floor(totalDur / 3600);
+  const mins = Math.floor((totalDur % 3600) / 60);
+  stats.textContent = `${songs.length} brani \u2022 ${hours > 0 ? hours + 'h ' : ''}${mins}min`;
+
+  let html = '<table class="song-table"><thead><tr>';
+  html += '<th style="width:44px"></th><th>Titolo</th><th>Artista</th><th>Album</th><th>Anno</th><th>Durata</th>';
+  html += '</tr></thead><tbody>';
+
+  for (const s of songs) {
+    const coverUrl = getCoverUrl(s.coverArt, 40);
+    const dur = s.duration ? formatDuration(s.duration) : '-';
+    html += `<tr>
+      <td>${coverUrl ? `<img class="song-cover" src="${coverUrl}" loading="lazy" onerror="this.style.display='none'">` : ''}</td>
+      <td><span class="song-title">${escHtml(s.title || 'Sconosciuto')}</span></td>
+      <td><span class="song-artist">${escHtml(s.artist || '-')}</span></td>
+      <td><span class="song-meta">${escHtml(s.album || '-')}</span></td>
+      <td><span class="song-meta">${s.year || '-'}</span></td>
+      <td><span class="song-meta">${dur}</span></td>
+    </tr>`;
+  }
+
+  html += '</tbody></table>';
+  content.innerHTML = html;
+
+  // Show create bar
+  document.getElementById('createCount').textContent = `${songs.length} brani selezionati`;
+  createBar.classList.add('visible');
+}
+
+// ===================== CREATE PLAYLIST =====================
+async function createPlaylist() {
+  const nameInput = document.getElementById('playlistName');
+  const name = nameInput.value.trim();
+  if (!name) {
+    showToast('Inserisci un nome per la playlist', true);
+    nameInput.focus();
+    return;
+  }
+  if (currentResults.length === 0) {
+    showToast('Nessun brano da aggiungere', true);
+    return;
+  }
+
+  const btn = document.getElementById('createBtn');
+  btn.disabled = true;
+  btn.innerHTML = '&#8987; Creazione...';
+
+  try {
+    // Build URL with repeated songId params
+    const salt = generateSalt();
+    const token = MD5(config.password + salt);
+    const params = new URLSearchParams({
+      u: config.username,
+      t: token,
+      s: salt,
+      v: '1.16.1',
+      c: 'SmartPlaylist',
+      f: 'json',
+      name: name,
+    });
+    for (const song of currentResults) {
+      params.append('songId', song.id);
+    }
+    const url = `${config.serverUrl}/rest/createPlaylist?${params.toString()}`;
+    const resp = await fetch(url);
+    const data = await resp.json();
+    const sr = data['subsonic-response'];
+    if (sr && sr.status === 'ok') {
+      showToast(`Playlist "${name}" creata con ${currentResults.length} brani!`);
+      nameInput.value = '';
+    } else {
+      throw new Error(sr?.error?.message || 'Errore creazione');
+    }
+  } catch (e) {
+    showToast('Errore: ' + e.message, true);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '&#10003; Crea Playlist';
+}
+
+// ===================== RESET =====================
+function resetFilters() {
+  selectedGenres.clear();
+  selectedArtists.clear();
+  renderSelectedGenres();
+  renderSelectedArtists();
+  renderGenreChips();
+  renderArtistChips();
+  document.getElementById('genreSearch').value = '';
+  document.getElementById('artistSearch').value = '';
+  document.getElementById('yearMin').value = 1950;
+  document.getElementById('yearMax').value = 2026;
+  document.getElementById('yearMinLabel').textContent = '1950';
+  document.getElementById('yearMaxLabel').textContent = '2026';
+  document.getElementById('durMin').value = 0;
+  document.getElementById('durMax').value = 900;
+  document.getElementById('durMinLabel').textContent = '0:00';
+  document.getElementById('durMaxLabel').textContent = '15:00';
+  document.getElementById('playlistLimit').value = 50;
+  document.getElementById('limitLabel').textContent = '50';
+  document.getElementById('artistRepLimit').value = 0;
+  document.getElementById('artistRepLabel').innerHTML = '&#8734;';
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  updateYearTrack();
+  updateDurTrack();
+  currentResults = [];
+  document.getElementById('resultsContent').innerHTML = '<div class="empty-state"><div class="icon">&#127926;</div><p>Seleziona i filtri e premi <b>Cerca brani</b> per iniziare</p></div>';
+  document.getElementById('resultsStats').textContent = '';
+  document.getElementById('createBar').classList.remove('visible');
+}
+
+// ===================== UTILS =====================
+function escHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+// ===================== INIT =====================
+window.addEventListener('DOMContentLoaded', () => {
+  updateYearTrack();
+  updateDurTrack();
+});
+</script>
+</body>
+</html>
